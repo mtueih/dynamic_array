@@ -38,7 +38,11 @@ option(DYNAMIC_ARRAY_INSTALL "Enable installation" OFF)
 #	3. CMakePackageConfigHelpers: 提供生成 CMake 包配置文件、包版本文件
 #		的辅助函数。
 # -----------------------------------------------------------------------------
-include(CTest)
+# 仅在本项目作为顶层项目时启用 CTest，避免被下游以 add_subdirectory 引入时
+# 额外注册测试目标、下载测试框架。
+if (PROJECT_IS_TOP_LEVEL)
+	include(CTest)
+endif ()
 
 if (DYNAMIC_ARRAY_INSTALL)
 	include(GNUInstallDirs)
@@ -56,8 +60,9 @@ add_subdirectory(src)
 # 测试构建
 # -----------------------------------------------------------------------------
 # 注意：可通过设置 -DBUILD_TESTING=OFF 跳过测试构建。
+# 作为子目录被引入时默认不构建测试。
 # -----------------------------------------------------------------------------
-if (BUILD_TESTING)
+if (PROJECT_IS_TOP_LEVEL AND BUILD_TESTING)
 	add_subdirectory(tests)
 endif ()
 
@@ -95,5 +100,34 @@ if (DYNAMIC_ARRAY_INSTALL)
 		${PROJECT_BINARY_DIR}/${MAIN_PACKAGE_NAME}Config.cmake
 		${PROJECT_BINARY_DIR}/${MAIN_PACKAGE_NAME}ConfigVersion.cmake
 		DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/${MAIN_PACKAGE_NAME}
+	)
+
+	# 生成并安装 pkg-config 文件。
+	# 使用 ${pcfiledir} 计算前缀，使安装目录在 cmake --install --prefix 时也能被重定位。
+	file(RELATIVE_PATH DARR_PC_PREFIX_REL
+		"${CMAKE_INSTALL_FULL_LIBDIR}/pkgconfig"
+		"${CMAKE_INSTALL_PREFIX}"
+	)
+	string(REGEX REPLACE "/+$" "" DARR_PC_PREFIX_REL "${DARR_PC_PREFIX_REL}")
+
+	set(DARR_PC_LIBDIR "\${prefix}/${CMAKE_INSTALL_LIBDIR}")
+	set(DARR_PC_INCLUDEDIR "\${prefix}/${CMAKE_INSTALL_INCLUDEDIR}")
+
+	# GNUInstallDirs 允许使用绝对路径，此时不要再拼接 ${prefix}。
+	if (IS_ABSOLUTE "${CMAKE_INSTALL_LIBDIR}")
+		set(DARR_PC_LIBDIR "${CMAKE_INSTALL_LIBDIR}")
+	endif ()
+	if (IS_ABSOLUTE "${CMAKE_INSTALL_INCLUDEDIR}")
+		set(DARR_PC_INCLUDEDIR "${CMAKE_INSTALL_INCLUDEDIR}")
+	endif ()
+
+	configure_file(
+		${PROJECT_SOURCE_DIR}/cmake/${MAIN_PACKAGE_NAME}.pc.in
+		${PROJECT_BINARY_DIR}/${MAIN_PACKAGE_NAME}.pc
+		@ONLY
+	)
+
+	install(FILES ${PROJECT_BINARY_DIR}/${MAIN_PACKAGE_NAME}.pc
+		DESTINATION ${CMAKE_INSTALL_LIBDIR}/pkgconfig
 	)
 endif ()

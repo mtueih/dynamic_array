@@ -1,18 +1,7 @@
 /*
- * Copyright (C) 2026 mtueih
+ * Copyright (c) 2026 mtueih
  *
- * This program is free software: you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation, either version 3 of the License, or
- * (at your option) any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ * SPDX-License-Identifier: MIT
  */
 
 
@@ -21,7 +10,7 @@
  *---------------------------------------------------------------------------*/
 #include "dynamic_array.h"
 
-#include <safe_calc.h>
+#include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -72,6 +61,38 @@ struct dynamic_array {
 /*-----------------------------------------------------------------------------
  * 静态函数声明
  *---------------------------------------------------------------------------*/
+
+/* 安全运算。 */
+
+/**
+ * @brief 检查 size_t 加法是否溢出。
+ *
+ * @param a 加数。
+ * @param b 加数。
+ * @param result 输出参数，可为空指针；不为空且未溢出时写入 a + b。
+ *
+ * @return 未溢出返回 true，溢出返回 false。
+ */
+static bool size_add_checked(
+	size_t a,
+	size_t b,
+	size_t *result
+);
+
+/**
+ * @brief 检查 size_t 乘法是否溢出。
+ *
+ * @param a 乘数。
+ * @param b 乘数。
+ * @param result 输出参数，可为空指针；不为空且未溢出时写入 a * b。
+ *
+ * @return 未溢出返回 true，溢出返回 false。
+ */
+static bool size_mul_checked(
+	size_t a,
+	size_t b,
+	size_t *result
+);
 
 /* 容量调整。 */
 
@@ -642,7 +663,7 @@ darr_status_t darr_remove_n(
 		return DARR_INVALID_PARAM;
 	}
 	/* 检查 index + count 是否超过数组末尾。 */
-	if (!safe_size_t_add(index, count, DARR_NULLPTR) || index + count > darr->len) {
+	if (!size_add_checked(index, count, DARR_NULLPTR) || index + count > darr->len) {
 		return DARR_INVALID_PARAM;
 	}
 
@@ -931,6 +952,7 @@ bool darr_find_n(
 ) {
 	const char *p;
 	const char *end, *start;
+	const char *last_match;
 	size_t find_count;
 	size_t darr_em_sz;
 
@@ -944,6 +966,7 @@ bool darr_find_n(
 	if (darr->len == 0) return false;
 
 	find_count = 0;
+	last_match = DARR_NULLPTR;
 	start = DARR_EM_AT(darr, 0);
 	end = DARR_EM_AT(darr, darr->len);
 	darr_em_sz = darr->em_sz;
@@ -958,6 +981,9 @@ bool darr_find_n(
 				if (find_count == n) {
 					goto finded;
 				}
+
+				/* 记录最后一次匹配的位置，供 n == 0 时使用。 */
+				last_match = p;
 			}
 		}
 	} else {
@@ -968,12 +994,21 @@ bool darr_find_n(
 				if (find_count == n) {
 					goto finded;
 				}
+
+				/* 记录最后一次匹配的位置，供 n == 0 时使用。 */
+				last_match = p;
 			}
 		}
 	}
 
-	/* n 为 0 表示最后一次。 */
-	if (n == 0 && find_count != 0) {
+	/**
+	 * n 为 0 表示最后一次匹配。
+	 * 注意：循环结束后 p 已经越过查找边界，不能直接用它计算下标，
+	 * 否则正向查找会得到 len（越界），反向查找会得到 0（错误位置）。
+	 * 因此使用 last_match 记录最后一次匹配的位置。
+	 */
+	if (n == 0 && last_match != DARR_NULLPTR) {
+		p = last_match;
 		goto finded;
 	}
 
@@ -1168,6 +1203,42 @@ darr_status_t darr_reverse(
  * 静态函数实现
  *---------------------------------------------------------------------------*/
 
+/* 安全运算。 */
+
+static bool size_add_checked(
+	size_t a,
+	size_t b,
+	size_t *const result
+) {
+	/* a + b 溢出当且仅当 a > SIZE_MAX - b。 */
+	if (a > SIZE_MAX - b) {
+		return false;
+	}
+
+	if (result != DARR_NULLPTR) {
+		*result = a + b;
+	}
+
+	return true;
+}
+
+static bool size_mul_checked(
+	size_t a,
+	size_t b,
+	size_t *const result
+) {
+	/* a * b 溢出当且仅当 a != 0 且 b > SIZE_MAX / a。 */
+	if (a != 0 && b > SIZE_MAX / a) {
+		return false;
+	}
+
+	if (result != DARR_NULLPTR) {
+		*result = a * b;
+	}
+
+	return true;
+}
+
 /* 容量调整。 */
 
 static bool capacity_resize(
@@ -1178,7 +1249,7 @@ static bool capacity_resize(
 	size_t new_size;
 
 	/* 安全执行 size_t 乘法（new_len * darr->em_sz），防止溢出。 */
-	if (!safe_size_t_mul(new_len, darr->em_sz, &new_size)) {
+	if (!size_mul_checked(new_len, darr->em_sz, &new_size)) {
 		/* 如果发生溢出，则视为调整失败。 */
 		return false;
 	}
@@ -1248,7 +1319,7 @@ static bool capacity_resize_dynamic(
 
 	/* 先尝试预分配容量，如果预分配容量调整失败，再回退到「needed_len」本身。 */
 	/* 安全执行 size_t 加法（needed_len + needed_len >> 1），防止溢出。 */
-	if (safe_size_t_add(needed_len, needed_len >> 1, &adjusted_len)) {
+	if (size_add_checked(needed_len, needed_len >> 1, &adjusted_len)) {
 		/**
 		 * 如果加法计算没有溢出，那就执行调整。
 		 * 此处调用 capacity_resize 而不是 capacity_resize_regular，因为如果是扩容，「adjusted_len」不可能是 0。
@@ -1274,7 +1345,7 @@ static darr_status_t elements_insert(
 	size_t new_len; /* darr->len + count */
 
 	/* 安全执行 size_t 加法（darr->len + count），防止溢出。 */
-	if (!safe_size_t_add(darr->len, count, &new_len)) {
+	if (!size_add_checked(darr->len, count, &new_len)) {
 		/* 溢出。 */
 		return DARR_MEMORY_ALLOC_FAILED;
 	}
@@ -1553,7 +1624,7 @@ static darr_status_t merge_sort(
 				memcpy(l, j, mid - j);
 			}
 			/* 如果是第 2 个「子数组」没遍历完。 */
-			else if (k < mid) {
+			else if (k < right) {
 				memcpy(l, k, right - k);
 			}
 		}

@@ -1,18 +1,7 @@
 /*
- * Copyright (C) 2026 mtueih
+ * Copyright (c) 2026 mtueih
  *
- * This program is free software: you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation, either version 3 of the License, or
- * (at your option) any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ * SPDX-License-Identifier: MIT
  */
 
 
@@ -516,9 +505,10 @@ bool darr_find_binary(
 /**
  * @brief 对一个「动态数组」进行排序。
  *
- * @note 该函数默认使用稳定的排序算法。并且混合使用「归并排序」与「插入排序」。
- * 当数组元素个数大于一个叫「递归截止点」（通常介于 16 ~ 64 之间）的值时，使用「归并排序」，否则使用「插入排序」。
- * 如果在使用「归并排序」的过程中，出现内存不足的问题，则会回退到「插入排序」。
+ * @note 该函数使用稳定的排序算法。当元素个数不超过 16 时使用「插入排序」；
+ * 超过 16 时使用自底向上的「归并排序」（非递归）。归并排序在有空闲容量时
+ * 直接使用空闲容量作为乒乓缓冲区，否则额外分配等长的临时缓冲区。
+ * 如果归并排序因内存分配失败而无法进行，则回退到「插入排序」。
  *
  * @param darr 目标「动态数组」的指针。
  * @param cmp 元素比较函数指针，其返回值因遵循 C 标准函数惯例

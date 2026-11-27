@@ -1,0 +1,11 @@
+prefix=${pcfiledir}/@DARR_PC_PREFIX_REL@
+exec_prefix=${prefix}
+libdir=@DARR_PC_LIBDIR@
+includedir=@DARR_PC_INCLUDEDIR@
+
+Name: @MAIN_PACKAGE_NAME@
+Description: A dynamic array (vector) container library for C
+URL: https://github.com/mtueih/dynamic_array
+Version: @PROJECT_VERSION@
+Cflags: -I${includedir}
+Libs: -L${libdir} -l@MAIN_LIB_TARGET_NAME@

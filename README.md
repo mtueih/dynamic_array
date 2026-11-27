@@ -11,9 +11,10 @@
 
 - CMake 3.21 或更高版本。
 
-**依赖**（由 CMake 自身通过 [CPM.cmake](https://github.com/cpm-cmake/CPM.cmake) 处理，不用手动安装。）：
+**依赖**：
 
-- [`safe_calc`](https://github.com/mtueih/safe_calc)。
+- 本库没有运行时依赖。
+- 仅在构建测试时，由 [CPM.cmake](https://github.com/cpm-cmake/CPM.cmake) 自动下载 [Unity](https://github.com/ThrowTheSwitch/Unity)（测试框架，不会安装或导出给下游）。
 
 ```bash
 # 克隆仓库。
@@ -60,6 +61,44 @@ find_package(dynamic_array REQUIRED)
 target_link_libraries(your_target PRIVATE dynamic_array::dynamic_array)
 ```
 
+### add_subdirectory
+
+将本仓库作为子目录引入（作为子项目时不会构建测试）：
+
+```cmake
+add_subdirectory(path/to/dynamic_array)
+
+target_link_libraries(your_target PRIVATE dynamic_array::dynamic_array)
+```
+
+### FetchContent
+
+```cmake
+include(FetchContent)
+
+FetchContent_Declare(dynamic_array
+	GIT_REPOSITORY https://github.com/mtueih/dynamic_array.git
+	GIT_TAG        v1.0.1
+)
+FetchContent_MakeAvailable(dynamic_array)
+
+target_link_libraries(your_target PRIVATE dynamic_array::dynamic_array)
+```
+
+### pkg-config
+
+安装后可直接查询编译和链接参数：
+
+```bash
+pkg-config --cflags --libs dynamic_array
+```
+
+用于非 CMake 项目：
+
+```bash
+cc app.c $(pkg-config --cflags --libs dynamic_array) -o app
+```
+
 ## 许可协议
 
-本项目采用 [GNU 通用公共许可证 v3.0](https://www.gnu.org/licenses/gpl-3.0.html) 授权——详情请参阅 [LICENSE](LICENSE) 文件。
+本项目采用 [MIT 许可证](https://opensource.org/licenses/MIT) 授权——详情请参阅 [LICENSE](LICENSE) 文件。

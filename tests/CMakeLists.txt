@@ -1,8 +1,41 @@
 # =============================================================================
 # dynamic_array - 项目单元测试主 CMake 脚本
 # =============================================================================
-# 职责：测试可执行文件的构建与注册。
+# 职责：测试依赖处理、测试可执行文件的构建与注册。
 # =============================================================================
+
+
+# -----------------------------------------------------------------------------
+# 模块引入
+# -----------------------------------------------------------------------------
+# 模块：
+#	1. cmake/CPM.cmake: 提供 CPM 包管理器功能，用于下载和集成第三方依赖。
+# -----------------------------------------------------------------------------
+include(${PROJECT_SOURCE_DIR}/cmake/CPM.cmake)
+
+
+# -----------------------------------------------------------------------------
+# 依赖处理
+# -----------------------------------------------------------------------------
+# Unity 是测试期依赖，只参与测试可执行文件的构建，不会被安装或导出给下游。
+# 使用 DOWNLOAD_ONLY，避免引入 Unity 自身的 install/export 规则和编译选项。
+# -----------------------------------------------------------------------------
+CPMAddPackage(
+	NAME unity
+	URL https://github.com/ThrowTheSwitch/Unity/archive/refs/tags/v2.7.0.tar.gz
+	URL_HASH SHA256=E84EB301CA7967831E68B1728F911E87FA2D345D8DDB64F897BC2F2EE24A321C
+	DOWNLOAD_ONLY YES
+)
+
+add_library(darr_unity STATIC ${unity_SOURCE_DIR}/src/unity.c)
+target_include_directories(darr_unity PUBLIC ${unity_SOURCE_DIR}/src)
+
+# Unity 官方以 C11 为基线；只约束该测试期目标，不影响被测库的 C 标准。
+set_target_properties(darr_unity PROPERTIES
+	C_STANDARD 11
+	C_STANDARD_REQUIRED ON
+	C_EXTENSIONS OFF
+)
 
 
 # -----------------------------------------------------------------------------
@@ -18,7 +51,10 @@ set(MAIN_LIB_TEST_EXE_TARGET_NAME test_${MAIN_LIB_TARGET_NAME})
 # 构建测试可执行文件
 # -----------------------------------------------------------------------------
 add_executable(${MAIN_LIB_TEST_EXE_TARGET_NAME} ${MAIN_LIB_TEST_EXE_TARGET_NAME}.c)
-target_link_libraries(${MAIN_LIB_TEST_EXE_TARGET_NAME} PRIVATE ${MAIN_LIB_TARGET_NAME})
+target_link_libraries(${MAIN_LIB_TEST_EXE_TARGET_NAME} PRIVATE
+	${MAIN_LIB_TARGET_NAME}
+	darr_unity
+)
 
 
 # -----------------------------------------------------------------------------
