@@ -101,4 +101,4 @@ cc app.c $(pkg-config --cflags --libs dynamic_array) -o app
 
 ## 许可协议
 
-本项目采用 [MIT 许可证](https://opensource.org/licenses/MIT) 授权——详情请参阅 [LICENSE](LICENSE) 文件。
+本项目采用 [ISC 许可证](https://opensource.org/license/isc) 授权——详情请参阅 [LICENSE](LICENSE) 文件。
